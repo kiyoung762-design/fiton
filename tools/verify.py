@@ -66,6 +66,8 @@ async def run():
 
         # ── 1. 첫 화면 (체형 탭) ──
         check('타이틀 핏ON', '핏ON' in (await page.title()), await page.title())
+        sw_url = await page.evaluate("async () => { try { const r = await Promise.race([navigator.serviceWorker.ready, new Promise(res => setTimeout(() => res(null), 6000))]); return r && r.active ? r.active.scriptURL : 'no-active'; } catch (e) { return 'ERR'; } }")
+        check('서비스 워커 등록', 'sw.js' in str(sw_url), sw_url)
         check('하단 탭 4개', await page.locator('.tab').count() == 4)
         check('기본 탭 = 체형', await page.locator('.tab[data-tab="body"].is-active').count() == 1)
         check('기본 성별 남성', await page.locator('#view .seg-btn[data-gender="m"].is-active').count() == 1)

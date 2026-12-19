@@ -884,4 +884,11 @@
 
   /* 시작 */
   render();
+
+  /* PWA 서비스 워커 등록 (오프라인 껍데기 캐시) */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+    });
+  }
 })();
