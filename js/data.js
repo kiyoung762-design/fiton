@@ -365,7 +365,7 @@
   var SHOP_STORES = [
     { id: 'naver', label: '네이버쇼핑', build: function (q) { return 'https://search.shopping.naver.com/search/all?query=' + encodeURIComponent(q); } },
     { id: 'musinsa', label: '무신사', build: function (q) { return 'https://www.musinsa.com/search/musinsa/integration?q=' + encodeURIComponent(q); } },
-    { id: 'coupang', label: '쿠팡', build: function (q) { return 'https://www.coupang.com/np/search?q=' + encodeURIComponent(q); } }
+    { id: 'coupang', label: '쿠팡', build: function (q) { return 'https://link.coupang.com/re/AFFSRP?pageKey=' + encodeURIComponent(q) + '&lptag=AF1925764'; } }
   ];
 
   window.FITON_DATA = {

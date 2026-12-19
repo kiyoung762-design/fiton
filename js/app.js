@@ -343,6 +343,7 @@
         '</div>' +
         '<p class="look-note">' + esc(look.bodyNote) + '</p>' +
         '<ul class="items">' + items + '</ul>' +
+        '<p class="shop-disclosure">쿠팡 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>' +
         '<div class="hair-block">' +
           '<h4>💇 어울리는 헤어</h4>' +
           '<div class="hair-list">' + hairs + '</div>' +
@@ -486,6 +487,7 @@
         '<button type="button" class="icon-x" data-action="toggle-save" data-id="' + look.id + '" aria-label="' + esc(look.title) + ' 찜 삭제" title="찜 삭제">✕</button>' +
       '</div>' +
       '<ul class="saved-items">' + items + '</ul>' +
+      '<p class="shop-disclosure">쿠팡 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>' +
       '<div class="saved-actions">' +
         '<button type="button" class="btn btn-dark btn-sm" data-action="fit-look" data-id="' + look.id + '">피팅으로 보기</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-save" data-id="' + look.id + '">찜 삭제</button>' +
@@ -528,6 +530,13 @@
     }
   }
 
+  function footHtml() {
+    return '<footer class="app-foot">' +
+      '<p class="disclosure">이 앱의 쿠팡 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>' +
+      '<p class="foot-note">핏ON · 체형·사진·찜 기록은 이 기기에만 저장돼요</p>' +
+    '</footer>';
+  }
+
   function render() {
     var view = document.getElementById('view');
     if (!view) return;
@@ -536,7 +545,7 @@
     else if (state.tab === 'coordi') html = viewCoordi();
     else if (state.tab === 'fitting') html = viewFitting();
     else html = viewSaved();
-    view.innerHTML = html;
+    view.innerHTML = html + footHtml();
 
     if (state.tab === 'body') { updateAnalysis(); syncRanges(); }
     if (state.tab === 'coordi') updateCoordiList();

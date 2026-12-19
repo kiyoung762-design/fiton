@@ -154,13 +154,19 @@ async def run():
         hrefs = [await links.nth(i).get_attribute('href') for i in range(await links.count())]
         check('네이버쇼핑 URL', any('search.shopping.naver.com/search/all?query=' in h for h in hrefs), hrefs[0])
         check('무신사 URL', any('musinsa.com/search/musinsa/integration?q=' in h for h in hrefs), hrefs[1])
-        check('쿠팡 URL', any('coupang.com/np/search?q=' in h for h in hrefs), hrefs[2])
+        cph = [await links.nth(i).get_attribute('href') for i in range(2, 15, 3)]
+        check('쿠팡 제휴 URL(link.coupang.com/re/AFFSRP)', all('link.coupang.com/re/AFFSRP?pageKey=' in h for h in cph), cph[0])
+        check('모든 쿠팡 링크에 lptag=AF1925764', len(cph) == 5 and all('lptag=AF1925764' in h for h in cph), cph[0][-40:])
         check('한글 키워드 인코딩', all(('%' in h and ' ' not in h) for h in hrefs), unquote(hrefs[0].split('=')[-1]))
         check('새 창 target=_blank', await links.first.get_attribute('target') == '_blank' and await links.first.get_attribute('rel') == 'noopener noreferrer')
         check('어울리는 헤어 2개', await first.locator('.hair-item').count() == 2)
         hair_text = await first.locator('.hair-block').inner_text()
         check('헤어 이름·특징·난이도', '내추럴 콤마 헤어' in hair_text and '난이도' in hair_text and '추천 얼굴형' in hair_text)
         check('내 체형 추천 태그', await first.locator('.body-tag.recommend').count() == 1)
+        card_disc = await first.locator('.shop-disclosure').inner_text()
+        check('카드에 쿠팡 파트너스 고지', '쿠팡 파트너스 활동' in card_disc and '수수료' in card_disc, card_disc)
+        foot_disc = await page.locator('.app-foot .disclosure').inner_text()
+        check('앱 푸터 공정위 고지', foot_disc.strip() == '이 앱의 쿠팡 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.', foot_disc)
         await settle(page)
         await page.screenshot(path=f'{OUT}/fiton-coordi-winter.png')
 
@@ -212,6 +218,8 @@ async def run():
         await page.wait_for_timeout(400)
         check('찜 탭에 1개', await page.locator('.saved-card').count() == 1)
         check('찜 카드 쇼핑 링크', await page.locator('.saved-card .shop-link').count() == 15)
+        cph2 = [await page.locator('.saved-card .shop-link').nth(i).get_attribute('href') for i in range(2, 15, 3)]
+        check('찜 카드 쿠팡 제휴 링크 유지', len(cph2) == 5 and all('lptag=AF1925764' in h for h in cph2))
         check('찜 탭 체형 요약', '남성 · 175cm · 70kg' in (await page.inner_text('.profile-summary')))
         await settle(page)
         await page.screenshot(path=f'{OUT}/fiton-saved.png')
