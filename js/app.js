@@ -8,10 +8,17 @@
   var SEASONS = D.SEASONS;
   var SITUATIONS = D.SITUATIONS;
   var STORES = D.SHOP_STORES;
+  var BODY_PHOTOS = D.BODY_PHOTOS;
+  var BODY_PHOTO_KINDS = D.BODY_PHOTO_KINDS;
+  var FACE_ANCHORS = D.FACE_ANCHORS;
+  var FACE_W_FACTOR = 1.05;
+  var FACE_H_FACTOR = 1.12;
 
   var K = {
     profile: 'fiton.profile.v1',
     photo: 'fiton.photo.v1',
+    faceAdj: 'fiton.faceadj.v1',
+    faceOnCoordi: 'fiton.faceon.v1',
     saved: 'fiton.saved.v1',
     fitting: 'fiton.fitting.v1',
     notify: 'fiton.notify.v1'
@@ -52,6 +59,15 @@
     };
   }
 
+  function loadFaceAdj() {
+    var a = read(K.faceAdj, {}) || {};
+    return {
+      scale: isFinite(Number(a.scale)) ? clamp(Number(a.scale), 60, 170) : 100,
+      dx: isFinite(Number(a.dx)) ? clamp(Number(a.dx), -14, 14) : 0,
+      dy: isFinite(Number(a.dy)) ? clamp(Number(a.dy), -14, 14) : 0
+    };
+  }
+
   var savedRaw = read(K.saved, []);
   var notifyRaw = read(K.notify, null);
 
@@ -59,6 +75,8 @@
     tab: 'body',
     profile: loadProfile(),
     photo: typeof read(K.photo, null) === 'string' ? read(K.photo, null) : null,
+    faceAdj: loadFaceAdj(),
+    faceOnCoordi: read(K.faceOnCoordi, true) !== false,
     saved: Array.isArray(savedRaw) ? savedRaw.filter(function (id) { return !!lookById(id); }) : [],
     fitting: typeof read(K.fitting, null) === 'string' ? read(K.fitting, null) : null,
     notify: notifyRaw && typeof notifyRaw === 'object' ? notifyRaw : null,
@@ -109,6 +127,65 @@
   }
   function currentBodyType() { return BODY_TYPES[bodyTypeId(calcBmi())]; }
 
+  /* ── 체형 실사 사진·얼굴 오버레이 helpers ── */
+  function bodyPhotoKind(bmi) {
+    var id = bodyTypeId(bmi);
+    if (id === 'slim') return 'slim';
+    if (id === 'volume') return 'broad';
+    return 'standard'; /* 표준·슬림탄탄(근육형)은 표준 프레임 + 약간 듬직한 스케일 */
+  }
+  function bodyPhotoSrc(gender, kind) {
+    var set = BODY_PHOTOS[gender] || BODY_PHOTOS.m;
+    return set[kind] || set.standard;
+  }
+  function bodyKindLabel(kind, bmi) {
+    return BODY_PHOTO_KINDS[kind] + (bodyTypeId(bmi) === 'athletic' ? ' · 근육형' : '');
+  }
+  function faceAnchor(key) {
+    var a = FACE_ANCHORS[key];
+    return a || { x: 50, y: 16, w: 11, h: 11 };
+  }
+  /* 키·몸무게에 따른 미세 비율 스케일 — 과하게 찌그러지지 않게 ±2% 안으로만 */
+  function bodyRatios() {
+    var h = state.profile.height, w = state.profile.weight;
+    var stdMid = 20.75 * h * h / 10000;
+    var rel = stdMid > 0 ? (w - stdMid) / stdMid : 0;
+    var typeId = bodyTypeId(calcBmi());
+    var sx = 1 + clamp(rel * 0.045, -0.018, 0.022) + (typeId === 'athletic' ? 0.006 : 0);
+    var sy = 1 + clamp((h - 172) / 28 * 0.018, -0.018, 0.018);
+    return { sx: Math.round(sx * 1000) / 1000, sy: Math.round(sy * 1000) / 1000 };
+  }
+  function faceOvalStyle(key) {
+    var a = faceAnchor(key), adj = state.faceAdj;
+    var w = a.w * FACE_W_FACTOR * adj.scale / 100;
+    var h = a.h * FACE_H_FACTOR * adj.scale / 100;
+    return 'left:' + (a.x + adj.dx).toFixed(2) + '%;top:' + (a.y + adj.dy).toFixed(2) + '%;width:' + w.toFixed(2) + '%;height:' + h.toFixed(2) + '%';
+  }
+  function positionFaceOval(el, key) {
+    if (!el) return;
+    var a = faceAnchor(key), adj = state.faceAdj;
+    el.style.left = (a.x + adj.dx).toFixed(2) + '%';
+    el.style.top = (a.y + adj.dy).toFixed(2) + '%';
+    el.style.width = (a.w * FACE_W_FACTOR * adj.scale / 100).toFixed(2) + '%';
+    el.style.height = (a.h * FACE_H_FACTOR * adj.scale / 100).toFixed(2) + '%';
+  }
+  function faceOvalHtml(key, extraClass, alt) {
+    return '<div class="face-oval has-photo ' + extraClass + '" data-face-key="' + esc(key) + '" style="' + faceOvalStyle(key) + '">' +
+      '<img src="' + state.photo + '" alt="' + esc(alt || '내 얼굴 사진 미리보기') + '"></div>';
+  }
+  function refreshFaceOverlays() {
+    var els = document.querySelectorAll('.face-oval[data-face-key]');
+    for (var i = 0; i < els.length; i++) positionFaceOval(els[i], els[i].getAttribute('data-face-key'));
+    updateFaceAdjustReadout();
+  }
+  function fmtSigned(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function updateFaceAdjustReadout() {
+    var so = document.getElementById('faceScaleOut'), dxo = document.getElementById('faceDxOut'), dyo = document.getElementById('faceDyOut');
+    if (so) so.textContent = Math.round(state.faceAdj.scale) + '%';
+    if (dxo) dxo.textContent = fmtSigned(state.faceAdj.dx);
+    if (dyo) dyo.textContent = fmtSigned(state.faceAdj.dy);
+  }
+
   /* ── 토스트 ── */
   var toastTimer = null;
   function toast(msg) {
@@ -131,34 +208,62 @@
   /* ── 체형 탭 ── */
   function viewBody() {
     var p = state.profile;
-    var look = firstLook(p.gender, state.season);
-    var photoHtml;
+    var bmi = calcBmi();
+    var kind = bodyPhotoKind(bmi);
+    var src = bodyPhotoSrc(p.gender, kind);
+    var kindLabel = bodyKindLabel(kind, bmi);
+    var ratio = bodyRatios();
+    var adj = state.faceAdj;
 
+    var overlayHtml;
     if (state.photo) {
-      photoHtml =
-        '<div class="frame-wrap">' +
-          '<div class="fit-frame">' +
-            '<img class="fit-model" src="' + look.image + '" alt="' + genderLabel(p.gender) + ' ' + seasonLabel(look.season) + ' 실사 모델 코디">' +
-            '<div class="face-slot has-photo"><img src="' + state.photo + '" alt="내 얼굴 사진 미리보기"></div>' +
-            '<span class="frame-badge">미리보기</span>' +
-          '</div>' +
-          '<p class="frame-cap">실사 모델 카드 위에 내 얼굴 사진을 얹어 본 모습이에요 · 실제 합성 아님</p>' +
-          '<div class="thumb-row">' +
-            '<img class="face-thumb" src="' + state.photo + '" alt="내 얼굴 사진">' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-action="delete-photo">사진 삭제</button>' +
-          '</div>' +
-        '</div>';
+      overlayHtml = faceOvalHtml(src, 'face-slot', '내 얼굴 사진 미리보기');
     } else {
-      photoHtml =
-        '<div class="frame-wrap">' +
-          '<div class="fit-frame">' +
-            '<img class="fit-model" src="' + look.image + '" alt="' + genderLabel(p.gender) + ' ' + seasonLabel(look.season) + ' 실사 모델 코디">' +
-            '<div class="face-slot">내 사진</div>' +
-            '<span class="frame-badge">실사 비율 프레임</span>' +
-          '</div>' +
-          '<p class="frame-cap">사진을 올리면 이 실사 모델 카드 위에 내 얼굴을 얹어 미리 볼 수 있어요 · 서버 전송 없음</p>' +
-        '</div>';
+      var a = faceAnchor(src);
+      overlayHtml = '<div class="face-slot" style="left:' + a.x.toFixed(2) + '%;top:' + a.y.toFixed(2) + '%;width:' + (a.w * FACE_W_FACTOR).toFixed(2) + '%;height:' + (a.h * FACE_H_FACTOR).toFixed(2) + '%">내 사진</div>';
     }
+
+    var adjustHtml = state.photo
+      ? '<div class="face-adjust" id="faceAdjust" aria-label="내 얼굴 위치 조정">' +
+          '<div class="adj-head"><strong>얼굴 맞추기</strong><button type="button" class="link-btn" data-action="reset-face-adj">초기화</button></div>' +
+          '<div class="adj-row">' +
+            '<label for="faceScale">크기</label>' +
+            '<input id="faceScale" type="range" min="60" max="170" step="1" value="' + Math.round(adj.scale) + '" aria-label="얼굴 크기 조절">' +
+            '<output id="faceScaleOut" for="faceScale">' + Math.round(adj.scale) + '%</output>' +
+          '</div>' +
+          '<div class="adj-row">' +
+            '<label for="faceDy">상하</label>' +
+            '<input id="faceDy" type="range" min="-14" max="14" step="0.5" value="' + adj.dy + '" aria-label="얼굴 상하 위치 조절">' +
+            '<output id="faceDyOut" for="faceDy">' + fmtSigned(adj.dy) + '</output>' +
+          '</div>' +
+          '<div class="adj-row">' +
+            '<label for="faceDx">좌우</label>' +
+            '<input id="faceDx" type="range" min="-14" max="14" step="0.5" value="' + adj.dx + '" aria-label="얼굴 좌우 위치 조절">' +
+            '<output id="faceDxOut" for="faceDx">' + fmtSigned(adj.dx) + '</output>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    var photoHtml =
+      '<div class="frame-wrap">' +
+        '<div class="fit-frame body-frame" id="bodyFrame" data-photo-key="' + esc(src) + '">' +
+          '<div class="body-stage" id="bodyStage" style="transform:scale(' + ratio.sx + ',' + ratio.sy + ')">' +
+            '<img class="fit-model" id="bodyModel" src="' + src + '" alt="' + genderLabel(p.gender) + ' ' + esc(kindLabel) + ' 체형 실사 모델">' +
+            overlayHtml +
+          '</div>' +
+          '<span class="frame-badge" id="bodyBadge">' + genderLabel(p.gender) + ' · ' + esc(kindLabel) + ' 체형</span>' +
+        '</div>' +
+        '<p class="frame-cap">' + (state.photo
+          ? '실사 모델 체형 사진 위에 내 얼굴 사진을 얹어 본 모습이에요 · 실제 AI 합성 아님 · 서버 전송 없음'
+          : '키·몸무게에 맞춰 실사 모델 체형 사진이 바뀌어요. 사진을 올리면 모델 얼굴 위에 내 얼굴을 얹어 미리 볼 수 있어요 · 서버 전송 없음') + '</p>' +
+        adjustHtml +
+        (state.photo
+          ? '<div class="thumb-row">' +
+              '<img class="face-thumb" src="' + state.photo + '" alt="내 얼굴 사진">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-action="delete-photo">사진 삭제</button>' +
+            '</div>'
+          : '') +
+      '</div>';
 
     return '' +
       '<section class="hero">' +
@@ -186,17 +291,17 @@
         '</div>' +
       '</section>' +
 
-      '<section class="card analysis" id="bodyAnalysis" aria-live="polite"></section>' +
-
       '<section class="card photo-card" aria-labelledby="photoTitle">' +
-        '<div class="card-head"><h3 id="photoTitle">내 얼굴 사진 <span class="opt">선택</span></h3></div>' +
-        '<p class="privacy-note">🔒 사진은 서버로 전송·저장되지 않아요. 이 기기 브라우저 안에서만 미리보기로 쓰이고, 언제든 삭제할 수 있어요.</p>' +
+        '<div class="card-head"><h3 id="photoTitle">내 체형 사진 <span class="opt">얼굴 사진 선택</span></h3></div>' +
         photoHtml +
+        '<p class="privacy-note">🔒 사진은 서버로 전송·저장되지 않아요. 이 기기 브라우저 안에서만 미리보기로 쓰이고, 언제든 삭제할 수 있어요.</p>' +
         '<div class="photo-actions">' +
           '<button type="button" class="btn btn-ghost" data-action="pick-camera">📷 사진 찍기</button>' +
           '<button type="button" class="btn btn-ghost" data-action="pick-album">🖼 앨범에서 선택</button>' +
         '</div>' +
       '</section>' +
+
+      '<section class="card analysis" id="bodyAnalysis" aria-live="polite"></section>' +
 
       '<button type="button" class="cta" data-action="goto-coordi">내 스타일 추천 보기 <span class="arrow">→</span></button>';
   }
@@ -228,6 +333,59 @@
 
     var pill = document.getElementById('bmiPill');
     if (pill) pill.textContent = t.label;
+    updateBodyPhoto();
+    updateFaceAdjustReadout();
+  }
+
+  function updateBodyPhoto() {
+    var frame = document.getElementById('bodyFrame');
+    if (!frame) return;
+    var p = state.profile;
+    var bmi = calcBmi();
+    var kind = bodyPhotoKind(bmi);
+    var src = bodyPhotoSrc(p.gender, kind);
+    var kindLabel = bodyKindLabel(kind, bmi);
+
+    var badge = document.getElementById('bodyBadge');
+    if (badge) badge.textContent = genderLabel(p.gender) + ' · ' + kindLabel + ' 체형';
+
+    var stage = document.getElementById('bodyStage');
+    if (stage) { var r = bodyRatios(); stage.style.transform = 'scale(' + r.sx + ',' + r.sy + ')'; }
+
+    var ph = frame.querySelector('.face-slot:not(.face-oval)');
+    if (ph) {
+      var a = faceAnchor(src);
+      ph.style.left = a.x.toFixed(2) + '%';
+      ph.style.top = a.y.toFixed(2) + '%';
+      ph.style.width = (a.w * FACE_W_FACTOR).toFixed(2) + '%';
+      ph.style.height = (a.h * FACE_H_FACTOR).toFixed(2) + '%';
+    }
+    var ov = frame.querySelector('.face-oval[data-face-key]');
+    if (ov && ov.getAttribute('data-face-key') !== src) {
+      ov.setAttribute('data-face-key', src);
+      positionFaceOval(ov, src);
+    }
+
+    if (frame.getAttribute('data-photo-key') === src) return;
+    frame.setAttribute('data-photo-key', src);
+    var img = document.getElementById('bodyModel');
+    if (!img) return;
+    img.alt = genderLabel(p.gender) + ' ' + kindLabel + ' 체형 실사 모델';
+    if (img.getAttribute('src') === src) return;
+
+    // 체형 분류가 바뀌면 새 사진을 미리 불러온 뒤 부드럽게 페이드 전환
+    var token = (frame._photoToken = (frame._photoToken || 0) + 1);
+    img.classList.add('is-switching');
+    var pre = new Image();
+    var swap = function () {
+      if (frame._photoToken !== token) return;
+      img.src = src;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { if (frame._photoToken === token) img.classList.remove('is-switching'); });
+      });
+    };
+    pre.onload = swap; pre.onerror = swap;
+    pre.src = src;
   }
 
   function syncRanges() {
@@ -235,6 +393,12 @@
       var r = document.getElementById(cfg[0]);
       if (!r) return;
       r.value = clamp(state.profile[cfg[1]], cfg[2], cfg[3]);
+      var pct = (Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min)) * 100;
+      r.style.setProperty('--fill', pct.toFixed(1) + '%');
+    });
+    ['faceScale', 'faceDy', 'faceDx'].forEach(function (id) {
+      var r = document.getElementById(id);
+      if (!r) return;
       var pct = (Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min)) * 100;
       r.style.setProperty('--fill', pct.toFixed(1) + '%');
     });
@@ -293,6 +457,17 @@
         '<div class="filter-row"><span class="filter-label">계절</span><div class="chips" role="group" aria-label="계절">' + seasonBtns + '</div></div>' +
         '<div class="filter-row"><span class="filter-label">상황</span><div class="chips" role="group" aria-label="상황">' + sitBtns + '</div></div>' +
       '</div>' +
+      '<div class="face-on-bar" id="faceOnBar">' +
+        '<div class="face-on-text">' +
+          '<strong>내 얼굴 적용</strong>' +
+          '<span>' + (state.photo
+            ? (state.faceOnCoordi ? '코디 화보 얼굴 자리에 내 사진을 얹은 미리보기 — 실제 AI 합성 아님' : '꺼짐 — 켜면 코디 화보에 내 얼굴을 얹어 보여드려요')
+            : '얼굴 사진을 올리면 코디 화보에도 바로 얹어 볼 수 있어요') + '</span>' +
+        '</div>' +
+        (state.photo
+          ? '<button type="button" class="face-toggle' + (state.faceOnCoordi ? ' is-on' : '') + '" id="coordiFaceToggle" role="switch" aria-checked="' + state.faceOnCoordi + '" aria-label="코디 화보에 내 얼굴 적용" data-action="toggle-face-on"><span class="face-toggle-state">' + (state.faceOnCoordi ? 'ON' : 'OFF') + '</span><i aria-hidden="true"></i></button>'
+          : '<button type="button" class="btn btn-ghost btn-sm" data-action="pick-album">사진 올리기</button>') +
+      '</div>' +
       '<div class="result-line" id="coordiResult"></div>' +
       '<div id="lookList"></div>';
   }
@@ -328,8 +503,9 @@
     }).join('');
 
     return '<article class="look-card" data-look-id="' + look.id + '">' +
-      '<div class="look-media">' +
+      '<div class="look-media' + (state.photo && state.faceOnCoordi ? ' has-face' : '') + '">' +
         '<img src="' + look.image + '" alt="' + genderLabel(look.gender) + ' ' + seasonLabel(look.season) + ' ' + situLabel(look) + ' 코디 — ' + esc(look.title) + '" loading="lazy" decoding="async">' +
+        (state.photo && state.faceOnCoordi ? faceOvalHtml(look.image, 'look-face', '코디 화보에 얹은 내 얼굴 사진 미리보기') : '') +
         '<span class="look-tags"><span>' + seasonLabel(look.season) + '</span><span>' + situLabel(look) + '</span></span>' +
         '<button type="button" class="heart" data-action="toggle-save" data-id="' + look.id + '" aria-pressed="' + isSaved + '" aria-label="' + esc(look.title) + ' 찜하기">♥</button>' +
       '</div>' +
@@ -632,9 +808,29 @@
   }
 
   /* ── 얼굴 사진 (로컬 전용) ── */
+  function resetFaceAdj(silent) {
+    state.faceAdj = { scale: 100, dx: 0, dy: 0 };
+    write(K.faceAdj, state.faceAdj);
+    [['faceScale', 100], ['faceDy', 0], ['faceDx', 0]].forEach(function (c) {
+      var r = document.getElementById(c[0]);
+      if (r) { r.value = c[1]; syncRangeFill(c[0]); }
+    });
+    refreshFaceOverlays();
+    if (!silent) toast('얼굴 크기·위치를 기본값으로 되돌렸어요');
+  }
+
+  function toggleFaceOnCoordi() {
+    if (!state.photo) { toast('먼저 내 얼굴 사진을 올려주세요'); return; }
+    state.faceOnCoordi = !state.faceOnCoordi;
+    write(K.faceOnCoordi, state.faceOnCoordi);
+    toast(state.faceOnCoordi ? '코디 화보에 내 얼굴을 적용했어요 (로컬 미리보기)' : '코디 화보 얼굴 적용을 껐어요');
+    rerenderKeepScroll();
+  }
+
   function deletePhoto() {
     state.photo = null;
     try { localStorage.removeItem(K.photo); } catch (e) {}
+    resetFaceAdj(true);
     toast('내 얼굴 사진을 이 기기에서 삭제했어요');
     rerenderKeepScroll();
   }
@@ -658,7 +854,8 @@
           var data = c.toDataURL('image/jpeg', 0.86);
           state.photo = data;
           var ok = write(K.photo, data);
-          toast(ok ? '내 얼굴 사진을 이 기기에서만 불러왔어요' : '사진을 불러왔어요(용량이 커 저장은 되지 않아요)');
+          resetFaceAdj(true);
+          toast(ok ? '내 얼굴 사진을 이 기기에서만 불러왔어요 · 아래 슬라이더로 얼굴에 맞춰 보세요' : '사진을 불러왔어요(용량이 커 저장은 되지 않아요)');
           render();
         } catch (err) {
           toast('사진을 불러오지 못했어요');
@@ -850,6 +1047,8 @@
     else if (a === 'fit-look') { selectLook(t.dataset.id); switchTab('fitting'); }
     else if (a === 'save-compare') saveCompare();
     else if (a === 'save-notify') saveNotify();
+    else if (a === 'reset-face-adj') resetFaceAdj(false);
+    else if (a === 'toggle-face-on') toggleFaceOnCoordi();
   });
 
   document.addEventListener('input', function (e) {
@@ -867,6 +1066,15 @@
         var w = document.getElementById('weightRange');
         if (w) w.value = clamp(state.profile.weight, 35, 140);
       }
+    } else if (id === 'faceScale' || id === 'faceDx' || id === 'faceDy') {
+      var fv = parseFloat(e.target.value);
+      if (!isFinite(fv)) return;
+      if (id === 'faceScale') state.faceAdj.scale = clamp(fv, 60, 170);
+      else if (id === 'faceDx') state.faceAdj.dx = clamp(fv, -14, 14);
+      else state.faceAdj.dy = clamp(fv, -14, 14);
+      write(K.faceAdj, state.faceAdj);
+      syncRangeFill(id);
+      refreshFaceOverlays();
     }
   });
 

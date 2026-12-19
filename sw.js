@@ -1,12 +1,12 @@
 /* 핏ON 서비스 워커 — 앱 껍데기를 캐시해 오프라인에서도 열린다.
    얼굴 사진·프로필·찜은 이 기기의 브라우저(localStorage)에만 있고 서버로 보내지 않는다. */
-const CACHE = 'fiton-shell-v3';
+const CACHE = 'fiton-shell-v4';
 const FILES = [
   './',
   './index.html',
-  './css/app.css?v=2',
-  './js/data.js?v=2',
-  './js/app.js?v=3',
+  './css/app.css?v=3',
+  './js/data.js?v=3',
+  './js/app.js?v=4',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

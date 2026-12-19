@@ -362,6 +362,43 @@
     }
   ];
 
+  /* 체형별 실사 모델 사진 — 남/여 × 슬림·표준·체격 있음 (무지 스튜디오 · 베이직 반팔+팬츠) */
+  var BODY_PHOTOS = {
+    m: { slim: 'assets/body/m_slim.jpg', standard: 'assets/body/m_standard.jpg', broad: 'assets/body/m_broad.jpg' },
+    f: { slim: 'assets/body/f_slim.jpg', standard: 'assets/body/f_standard.jpg', broad: 'assets/body/f_broad.jpg' }
+  };
+  var BODY_PHOTO_KINDS = {
+    slim: '슬림',
+    standard: '표준',
+    broad: '체격 있음'
+  };
+
+  /* 얼굴 오버레이 기준 위치 — 각 사진 얼굴 중심(x, y)과 얼굴 크기(w, h), 사진 대비 % */
+  var FACE_ANCHORS = {
+    'assets/body/f_broad.jpg': { x: 50.22, y: 14.85, w: 12.19, h: 11.95 },
+    'assets/body/f_slim.jpg': { x: 50.03, y: 14.59, w: 10.74, h: 10.72 },
+    'assets/body/f_standard.jpg': { x: 50.22, y: 14.63, w: 10.90, h: 10.73 },
+    'assets/body/m_broad.jpg': { x: 50.24, y: 14.75, w: 11.54, h: 11.46 },
+    'assets/body/m_slim.jpg': { x: 50.00, y: 14.70, w: 10.32, h: 10.35 },
+    'assets/body/m_standard.jpg': { x: 49.84, y: 14.92, w: 10.18, h: 10.39 },
+    'assets/models/f-autumn-a.jpg': { x: 50.06, y: 22.69, w: 8.65, h: 9.30 },
+    'assets/models/f-autumn-b.jpg': { x: 49.93, y: 20.74, w: 8.86, h: 9.21 },
+    'assets/models/f-spring-a.jpg': { x: 50.75, y: 23.10, w: 9.63, h: 9.54 },
+    'assets/models/f-spring-b.jpg': { x: 49.46, y: 20.24, w: 8.82, h: 9.21 },
+    'assets/models/f-summer-a.jpg': { x: 49.99, y: 19.69, w: 9.43, h: 9.74 },
+    'assets/models/f-summer-b.jpg': { x: 49.36, y: 24.61, w: 8.12, h: 8.24 },
+    'assets/models/f-winter-a.jpg': { x: 50.24, y: 25.30, w: 8.18, h: 8.69 },
+    'assets/models/f-winter-b.jpg': { x: 49.54, y: 20.10, w: 8.93, h: 9.19 },
+    'assets/models/m-autumn-a.jpg': { x: 49.22, y: 20.23, w: 9.04, h: 9.27 },
+    'assets/models/m-autumn-b.jpg': { x: 48.99, y: 18.84, w: 9.42, h: 9.62 },
+    'assets/models/m-spring-a.jpg': { x: 50.65, y: 21.14, w: 8.92, h: 8.95 },
+    'assets/models/m-spring-b.jpg': { x: 49.73, y: 18.62, w: 9.07, h: 9.63 },
+    'assets/models/m-summer-a.jpg': { x: 50.05, y: 20.48, w: 8.95, h: 8.81 },
+    'assets/models/m-summer-b.jpg': { x: 49.08, y: 20.57, w: 8.97, h: 9.14 },
+    'assets/models/m-winter-a.jpg': { x: 50.25, y: 22.20, w: 8.80, h: 7.94 },
+    'assets/models/m-winter-b.jpg': { x: 50.90, y: 21.35, w: 8.49, h: 8.68 }
+  };
+
   var SHOP_STORES = [
     { id: 'naver', label: '네이버쇼핑', build: function (q) { return 'https://search.shopping.naver.com/search/all?query=' + encodeURIComponent(q); } },
     { id: 'musinsa', label: '무신사', build: function (q) { return 'https://www.musinsa.com/search/musinsa/integration?q=' + encodeURIComponent(q); } },
@@ -373,6 +410,9 @@
     SITUATIONS: SITUATIONS,
     BODY_TYPES: BODY_TYPES,
     LOOKS: LOOKS,
+    BODY_PHOTOS: BODY_PHOTOS,
+    BODY_PHOTO_KINDS: BODY_PHOTO_KINDS,
+    FACE_ANCHORS: FACE_ANCHORS,
     SHOP_STORES: SHOP_STORES
   };
 })();
